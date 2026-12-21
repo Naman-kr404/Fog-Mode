@@ -2,6 +2,13 @@
 
 Fog Mode helps railway passengers avoid missing connecting trains when their first train is delayed—combining probabilistic connection-risk alerts with a **Flutter mobile GPS + barometer crowdsourcing & footover-bridge navigation system** backed by Go, Python, and AWS DynamoDB.
 
+## Download & Try the Android App
+
+- **Direct APK Download:** [**Download `fog-mode.apk`**](https://github.com/Naman-kr404/Fog-Mode/raw/main/releases/fog-mode.apk) *(or view [releases/fog-mode.apk](releases/fog-mode.apk))*
+- **Install on Android:** Open the downloaded `.apk` on your Android phone and allow **Install unknown apps** if prompted.
+- **No Mac setup required:** The APK connects automatically to the live AWS EC2 backend (`http://16.4.33.207:8080`). You can also switch backend URLs anytime from the **Settings (gear) icon** in the app.
+- **iOS users:** Open `mobile/ios/Runner.xcworkspace` in Xcode on macOS, sign with your Apple ID, and run `flutter run --release` from `mobile/` (`Info.plist` includes GPS, barometer, and EC2 network permissions).
+
 ## Architecture
 
 ```text
@@ -62,7 +69,7 @@ flutter pub get
 flutter test -r expanded
 flutter run
 ```
-On a real phone wired via `adb reverse tcp:8080 tcp:8080` (or pointing **Backend URL** in app settings to your machine's LAN IP), grant GPS and barometer permissions when prompted.
+The mobile app defaults to the live EC2 backend (`http://16.4.33.207:8080`) in `mobile/lib/services/api_client.dart`. To test against a local backend instead, pass `--dart-define=API_BASE=http://10.0.2.2:8080` (Android emulator) or change the URL in-app via the **Settings (gear) icon**. Grant GPS and barometer permissions when prompted.
 
 ### 3. Crowdsourcing Pipeline (Python)
 ```bash

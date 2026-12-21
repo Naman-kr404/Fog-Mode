@@ -30,6 +30,19 @@
 	<string>Fog Mode accesses your GPS location and altitude to detect your position near railway stations and estimate platform elevation.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Fog Mode uses your device barometer (if present) to measure atmospheric pressure and relative altitude changes between station platforms.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+		<key>NSExceptionDomains</key>
+		<dict>
+			<key>16.4.33.207</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+			</dict>
+		</dict>
+	</dict>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
