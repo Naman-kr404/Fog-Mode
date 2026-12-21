@@ -31,10 +31,7 @@ class FogModeApiClient {
   static String _defaultBaseUrl() {
     const defined = String.fromEnvironment('API_BASE');
     if (defined.isNotEmpty) return defined;
-    if (!kIsWeb && Platform.isAndroid) {
-      return 'http://10.0.2.2:8080';
-    }
-    return 'http://localhost:8080';
+    return 'http://16.4.33.207:8080';
   }
 
   Uri _uri(String path) => Uri.parse('$baseUrl$path');
