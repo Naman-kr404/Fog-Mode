@@ -1,65 +1,73 @@
-# Fog Mode — Train Connection Risk & Transfer Checker
+# Fog Mode — Train Connection Risk & Crowdsourced Platform Navigator
 
-Fog Mode calculates whether a passenger will make a connecting train when their first train is delayed, accounting for platform-to-platform walking time, walking speed/luggage, telemetry staleness, and alert hysteresis.
+Fog Mode helps railway passengers avoid missing connecting trains when their first train is delayed—combining probabilistic connection-risk alerts with a **Flutter mobile GPS + barometer crowdsourcing & footover-bridge navigation system** backed by Go, Python, and AWS DynamoDB.
 
 ## Architecture
 
 ```text
-React + TypeScript + Tailwind CSS + TanStack Query
+Flutter Mobile App (mobile/) — Android / iOS
+ ├── Connection Risk Dashboard (+ New trip, Margin, Alerts, Later NTES Trains)
+ ├── Station Platform Map Builder & Green/Red Combined Verification Viewer
+ ├── Native GPS + Barometer Sensors (3-min +10 m Footover Bridge Detector)
+ └── 1.5 km Geofenced 1 Hz Collector -> Gzipped 60s Batches + Step-by-Step Platform Route
+        │
         │  REST + Live Server-Sent Events (SSE)
         ▼
-Go + Gin Backend (cmd/server)
- ├── api/          REST endpoints & SSE event stream
- ├── service/      JourneyService, NotificationService
+Go + Gin Backend (backend/cmd/server)
+ ├── api/          REST endpoints, telemetry batch ingestion, SSE stream
+ ├── ntes/         Live NTES status & alternative trains lookup
  ├── risk/         Transfer calculator, Connection Risk Engine, Alert Hysteresis
- ├── repository/   In-memory seeded store + PostgreSQL (pgx/v5) store
- └── cache/        In-memory cache + Redis (go-redis/v9) cache
+ ├── domain/       Green/Red manual + crowdsourced map combiner
+ └── repository/   AWS DynamoDB stores + PostgreSQL / In-memory + Redis cache
+        ▲
+        │  AWS DynamoDB (station_telemetry, station_layouts, crowdsourced_map)
+        │
+Python Crowdsourcing Pipeline (crowdsourcing/)
+ └── Relative altitude filtering, level-event extraction, DBSCAN clustering & map builder
 ```
 
-## Core Risk & Hysteresis Model
+## Core Risk & Navigation Model
 
 1. **Platform Transfer Time (`T + B`)**:
-   - Uses station transfer estimates (`footbridge`, `underpass`, `island_platform`) when platforms are known, or conservative station-size fallbacks when platforms are unknown.
+   - Uses station transfer estimates (`footbridge`, `underpass`, `island_platform`) when platforms are known, or conservative station-size fallbacks when platforms are unannounced.
    - Adjusts for walking pace (`fast`, `normal`, `luggage`, `assisted`), heavy luggage (`+2 min`), step-free access (`+3 min`), and safety buffer `B`.
 
-2. **Connection Margin (`M`)**:
-   $$M = D - A - T - B$$
+2. **Connection Margin (`M`) & Miss Probability**:
+   - Computes $M = D - A - T - B$ (departure minus expected arrival, transfer time, and safety buffer).
+   - Models arrival uncertainty ($\sigma$), widening $\sigma$ when status updates go stale or platforms remain unconfirmed, and calculates tail $P(\text{miss})$.
 
-3. **Uncertainty (`σ`) & Miss Probability**:
-   - Models arrival error $\varepsilon \sim \mathcal{N}(0, \sigma^2)$, widening $\sigma$ when status updates are stale or unavailable, delay is increasing, or platforms are unconfirmed.
-   - Computes $P(\text{miss}) = \frac{1}{2}\operatorname{erfc}\!\left(\frac{M}{\sigma\sqrt{2}}\right)$ and Best / Expected / Worst arrival projections.
-
-4. **Alert Hysteresis**:
-   - Suppresses premature `medium` alerts when departure is $> 120$ min away.
+3. **Alert Hysteresis**:
+   - Suppresses premature `medium` alerts when departure is $> 120$ min away unless risk is clearly elevated.
    - Requires miss probability to drop 10 percentage points below a tier's entry threshold before de-escalating.
+
+4. **Crowdsourced Platform & Footover Bridge Navigation**:
+   - Mobile clients collect opt-in GPS and barometric pressure samples inside a 1.5 km station geofence and detect `+10 m` footover-bridge climbs.
+   - The Python pipeline clusters multi-user events into `station_layouts` and `crowdsourced_map` coordinates (`crowdsourcing/`), which the backend combines with user-created `station_map` layouts (green = verified match, red = unverified).
 
 ## Quick Start
 
-### Backend
+### 1. Backend & AWS DynamoDB
+Copy `backend/.env.example` to `backend/.env` and configure your AWS credentials (`AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, DynamoDB table names, and `LAYOUT_STORAGE=dynamodb`):
 ```bash
+cp backend/.env.example backend/.env
 cd backend
-go test -v ./...
+go test -count=1 ./...
 go run ./cmd/server
 ```
 
-### Storing Station Platform Maps in AWS DynamoDB
-Copy `backend/.env.example` to `backend/.env` and fill in your AWS credentials:
+### 2. Mobile App (Flutter)
 ```bash
-cp backend/.env.example backend/.env
+cd mobile
+flutter pub get
+flutter test -r expanded
+flutter run
 ```
-Set:
-- `AWS_REGION` (e.g., `ap-south-1`)
-- `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`
-- `DYNAMODB_LAYOUTS_TABLE=fogmode_station_layouts` (auto-created on startup when `DYNAMODB_AUTO_CREATE_TABLE=true`)
-- `LAYOUT_STORAGE=dynamodb`
+On a real phone wired via `adb reverse tcp:8080 tcp:8080` (or pointing **Backend URL** in app settings to your machine's LAN IP), grant GPS and barometer permissions when prompted.
 
-### Frontend
+### 3. Crowdsourcing Pipeline (Python)
 ```bash
-cd frontend
-npm install
-npm run dev
+PYTHONPATH=crowdsourcing/src crowdsourcing/.venv/bin/pytest -v crowdsourcing/tests
 ```
-Open `http://localhost:5173`.
 
 ## API Endpoints
 
@@ -72,5 +80,11 @@ Open `http://localhost:5173`.
 | `GET` | `/api/v1/journeys/:id` | Get full `JourneySnapshot` |
 | `DELETE` | `/api/v1/journeys/:id` | Delete a trip |
 | `POST` | `/api/v1/journeys/:id/status` | Submit updated delay, platform, or staleness status |
+| `POST` | `/api/v1/journeys/:id/refresh` | Refresh live NTES running status |
+| `GET` | `/api/v1/journeys/:id/alternatives` | Look up later NTES connecting trains |
 | `PUT` | `/api/v1/journeys/:id/preferences` | Update walking speed, luggage, and safety buffer |
 | `GET` | `/api/v1/journeys/:id/events` | Subscribe to live SSE snapshot & alert events |
+| `PUT` | `/api/v1/stations/:code/layout` | Save user-created platform map to DynamoDB |
+| `GET` | `/api/v1/stations/:code/combined-map` | Fetch green/red verified station map |
+| `POST` | `/api/v1/telemetry/batch` | Ingest 60s batched GPS + barometer telemetry (7-day TTL) |
+| `GET` | `/api/v1/stations/:code/navigation` | Fetch step-by-step crowdsourced platform route |
