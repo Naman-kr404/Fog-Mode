@@ -13,7 +13,8 @@ Fog Mode answers both questions by combining **probabilistic connection-risk pre
 ## Table of Contents
 
 1. [Download & Try the App (Android APK)](#download--try-the-app-android-apk)
-2. [The Problem Fog Mode Solves](#the-problem-fog-mode-solves)
+2. [App Screenshots](#app-screenshots)
+3. [The Problem Fog Mode Solves](#the-problem-fog-mode-solves)
 3. [How Fog Mode Works — Feature by Feature](#how-fog-mode-works--feature-by-feature)
    - [1. Automatic Two-Train Trip Lookup (NTES)](#1-automatic-two-train-trip-lookup-ntes)
    - [2. Real Connection Margin & Walking Profile](#2-real-connection-margin--walking-profile)
@@ -39,6 +40,45 @@ Fog Mode answers both questions by combining **probabilistic connection-risk pre
 - **How to install on Android:** Download `fog-mode.apk` on your Android phone, tap to open it, allow **Install unknown apps** if prompted, and grant location/motion permissions inside the app if you want to test sensor features.
 - **Switching backend URL:** You can point the app to any local or custom backend anytime via the **Settings (gear) icon** in the top bar.
 - **iOS users:** Open `mobile/ios/Runner.xcworkspace` in Xcode on macOS, sign with your Apple ID, and run `flutter run --release` from `mobile/` (`Info.plist` already includes GPS, barometer, and EC2 network permissions).
+
+---
+
+## App Screenshots
+
+These screens are rendered directly from the Flutter app ([mobile/](mobile/)) using a **Bengaluru (SBC) -> Jolarpettai Junction (JTJ) -> Chennai (MAS)** connection:
+
+<table>
+  <tr>
+    <td align="center" valign="top">
+      <strong>1. Connection Risk &amp; Later Trains</strong><br/>
+      <img src="docs/screenshots/mobile_home_risk.png" width="230" alt="Fog Mode Connection Risk and Later Trains"/><br/>
+      <sub>Shows <code>High Risk</code>, real transfer <code>Margin (-1.0 min)</code>, platform walk time, and earliest catchable NTES backup trains.</sub>
+    </td>
+    <td align="center" valign="top">
+      <strong>2. Green / Red Verified Platform Map</strong><br/>
+      <img src="docs/screenshots/mobile_combined_map.png" width="230" alt="Green and Red Verified Station Platform Map"/><br/>
+      <sub>Overlays user layouts with crowdsourced GPS/barometer tracks (green = verified, red = unverified) plus <code>Yes / No</code> accuracy voting.</sub>
+    </td>
+    <td align="center" valign="top">
+      <strong>3. GPS, Barometer &amp; Geofence</strong><br/>
+      <img src="docs/screenshots/mobile_sensors_fob.png" width="230" alt="GPS, Barometer, Footover Bridge Detector and 1Hz Geofence Collector"/><br/>
+      <sub>Detects <code>+10 m</code> footover-bridge climbs in 3 min and uploads 60s gzipped 1 Hz batches inside a <code>1.5 km</code> station geofence.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top">
+      <strong>4. Step-by-Step Platform Route</strong><br/>
+      <img src="docs/screenshots/mobile_platform_route.png" width="230" alt="Crowdsourced Step-by-Step Platform Route Guide"/><br/>
+      <sub>Guides passengers from their arrival coach over the central footover bridge straight to their connecting train platform.</sub>
+    </td>
+    <td align="center" valign="top">
+      <strong>5. Drag-and-Drop Map Builder</strong><br/>
+      <img src="docs/screenshots/mobile_map_editor.png" width="230" alt="Interactive Create Platform Map Editor"/><br/>
+      <sub>Lets travellers visually draw, resize, and save platforms, footbridges, underpasses, and entrances into DynamoDB.</sub>
+    </td>
+    <td></td>
+  </tr>
+</table>
 
 ---
 
